@@ -48,6 +48,20 @@ class Config:
     # Paths
     db_path: Path = PROJECT_ROOT / "data" / "seen.db"
 
+    blipbird_api_key: str = field(default="", repr=False)
+
+    @property
+    def x_provider(self) -> str:
+        return self.source_config("x_twitter").get("provider", "twitterapi")
+
+    @property
+    def x_api_key(self) -> str:
+        if self.x_provider == "blipbird":
+            return self.blipbird_api_key
+        if self.x_provider == "twitterapi":
+            return self.twitterapi_key
+        return ""
+
     def is_source_enabled(self, name: str) -> bool:
         """True only if the source exists in config and is switched on."""
         return bool(self.sources.get(name, {}).get("enabled", False))
@@ -105,6 +119,7 @@ def load_config(yaml_path: Path | None = None) -> Config:
         slack_bot_token=_require("SLACK_BOT_TOKEN"),
         slack_channel_id=_require("SLACK_CHANNEL_ID"),
         twitterapi_key=_optional("TWITTERAPI_KEY"),
+        blipbird_api_key=_optional("BLIPBIRD_API_KEY"),
         serper_key=_optional("SERPER_KEY"),
         llm_provider=_optional("LLM_PROVIDER", "none").lower(),
         llm_api_key=_optional("LLM_API_KEY"),
@@ -120,8 +135,8 @@ def load_config(yaml_path: Path | None = None) -> Config:
 
     # Warn rather than crash when an enabled source has no credentials.
     # A partial run is more useful than no run at all.
-    if config.is_source_enabled("x_twitter") and not config.twitterapi_key:
-        print("Warning: x_twitter is enabled but TWITTERAPI_KEY is empty. It will be skipped.")
+    if config.is_source_enabled("x_twitter") and not config.x_api_key:
+        print("Warning: x_twitter needs a valid provider and its matching key. It will be skipped.")
     if config.is_source_enabled("linkedin") and not config.serper_key:
         print("Warning: linkedin is enabled but SERPER_KEY is empty. It will be skipped.")
 

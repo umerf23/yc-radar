@@ -15,6 +15,7 @@ sources:
     max_results_per_query: 10
 
   x_twitter:
+    provider: twitterapi  # legacy, or blipbird with BLIPBIRD_API_KEY
     enabled: true
     max_results_per_query: 20
 

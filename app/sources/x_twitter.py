@@ -33,7 +33,10 @@ import requests
 from app.models import STATUS_EARLY_SIGNAL, Candidate
 from app.sources.base import Source
 
-API_URL = "https://api.twitterapi.io/twitter/tweet/advanced_search"
+SEARCH_URLS = {
+    "twitterapi": "https://api.twitterapi.io/twitter/tweet/advanced_search",
+    "blipbird": "https://api.blipbird.com/twitter/tweet/advanced_search",
+}
 REQUEST_TIMEOUT = 30
 
 # Pages return up to 20 tweets, so this caps pagination per query.
@@ -122,13 +125,13 @@ class XTwitterSource(Source):
 
     def is_available(self) -> bool:
         """Without an API key this source is skipped, not failed."""
-        return bool(self.config.twitterapi_key)
+        return bool(self.config.x_api_key)
 
     def collect(self) -> list[Candidate]:
         self.last_error = None
 
         if not self.is_available():
-            print(f"[{self.name}] no TWITTERAPI_KEY set, skipping.")
+            print(f"[{self.name}] no key for configured X provider, skipping.")
             return []
 
         since = self.store.since_timestamp(
@@ -219,7 +222,7 @@ class XTwitterSource(Source):
         cursor = ""
 
         headers = {
-            "X-API-Key": self.config.twitterapi_key,
+            "X-API-Key": self.config.x_api_key,
         }
 
         # since_time replaces the deprecated 'since:' operator.
@@ -238,6 +241,7 @@ class XTwitterSource(Source):
                 headers,
                 params,
                 query,
+                provider=self.config.x_provider,
             )
 
             if payload is None:
@@ -255,7 +259,7 @@ class XTwitterSource(Source):
 
             cursor = payload.get("next_cursor", "")
 
-            if not cursor:
+            if not cursor or payload.get("has_next_page") is False:
                 break
 
         return collected[:limit]
@@ -265,6 +269,8 @@ class XTwitterSource(Source):
         headers: dict[str, str],
         params: dict[str, Any],
         query_label: str,
+        *,
+        provider: str = "twitterapi",
     ) -> dict[str, Any] | None:
         """
         Make one provider call with pacing and bounded retries.
@@ -277,7 +283,8 @@ class XTwitterSource(Source):
 
             try:
                 response = requests.get(
-                    API_URL,
+                    SEARCH_URLS[provider],
+                    allow_redirects=False,
                     headers=headers,
                     params=params,
                     timeout=REQUEST_TIMEOUT,
@@ -332,7 +339,14 @@ class XTwitterSource(Source):
 
             if status == 200:
                 try:
-                    return response.json()
+                    payload = response.json()
+                    if not isinstance(payload, dict) or payload.get("status") == "error":
+                        self.last_error = "provider_invalid_response"
+                        return None
+                    if not isinstance(payload.get("tweets"), list):
+                        self.last_error = "provider_invalid_response"
+                        return None
+                    return payload
                 except ValueError:
                     self.last_error = "provider_invalid_response"
                     print(

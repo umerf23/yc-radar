@@ -37,7 +37,7 @@ YC Radar was built as a **single-workspace personal Slack monitoring agent** for
 |---|---|
 | Monitor YC company listings | `YCDirectorySource` polls structured YC directory data and records official companies |
 | Monitor Speedrun | `SpeedrunSource` monitors the real **a16z Speedrun** site and cohort/company pages |
-| Monitor X/Twitter | `XTwitterSource` uses TwitterAPI.io advanced search with incremental windows, prefiltering, pacing, and retries |
+| Monitor X/Twitter | `XTwitterSource` uses configurable X advanced search with incremental windows, prefiltering, pacing, and retries |
 | Monitor LinkedIn | `LinkedInSource` searches publicly indexed LinkedIn posts through Serper, with optional Apify enrichment |
 | Highlight founder acceptance before official listing | Social posts are classified and compared with the persistent official register; same-cycle first-seen protection prevents newly discovered directory entries from suppressing an earlier social signal |
 | Persistent/incremental monitoring | SQLite stores seen candidates, official companies, source run state, first-seen timestamps, and Pond run results |
@@ -275,7 +275,7 @@ X is the primary high-freshness founder-signal source.
 Provider:
 
 ```text
-TwitterAPI.io advanced search
+X advanced search
 ```
 
 The collector uses multiple query families for:
@@ -840,7 +840,8 @@ Then provide your own credentials.
 |---|---:|---|
 | `SLACK_BOT_TOKEN` | Yes | Slack bot authentication |
 | `SLACK_CHANNEL_ID` | Yes | Default destination channel |
-| `TWITTERAPI_KEY` | Required for X | TwitterAPI.io access |
+| `TWITTERAPI_KEY` | Legacy X only | TwitterAPI.io [has shut down](https://twitterapi.io/). Old configs keep this selection. |
+| `BLIPBIRD_API_KEY` | Optional X search | Set `sources.x_twitter.provider: blipbird` in `config.yaml` and supply this separate key. Full pages are billed before filtering and deduplication. |
 | `SERPER_KEY` | Required for Speedrun + default LinkedIn path | Serper search access |
 | `LLM_PROVIDER` | Required for configured LLM classification | Provider selection |
 | `LLM_API_KEY` | Required for configured LLM classification | LLM API key |
@@ -1178,7 +1179,7 @@ The YC collector uses the public `yc-oss` mirror of YC company data. It should n
 
 ### 6. External APIs can degrade coverage
 
-TwitterAPI.io, Serper, Gemini, Slack, and optional Apify are external dependencies. Provider outages, exhausted credits, authentication errors, or rate limits can temporarily reduce coverage. Source health makes those failures visible instead of silently presenting incomplete results as fully healthy.
+The selected X provider, Serper, Gemini, Slack, and optional Apify are external dependencies. Provider outages, exhausted credits, authentication errors, or rate limits can temporarily reduce coverage. Source health makes those failures visible instead of silently presenting incomplete results as fully healthy.
 
 ---
 
